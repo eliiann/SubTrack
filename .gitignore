@@ -41,3 +41,7 @@ app-example
 # generated native folders
 /ios
 /android
+
+# documentation
+REVENUECAT_SETUP.md
+OPTIMIZATIONS.md

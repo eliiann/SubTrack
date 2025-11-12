@@ -1,98 +1,159 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { memo, useCallback, useMemo } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet } from 'react-native';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
+import { SubscriptionCard } from '@/components/subscription-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { usePremium } from '@/hooks/use-premium';
+import { useSubscriptions } from '@/hooks/use-subscriptions';
+import { useRouter } from 'expo-router';
 
-export default function HomeScreen() {
-  return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+const HomeScreen = memo(() => {
+  const router = useRouter();
+  const { isPremium } = usePremium();
+  const { subscriptions, loading, refreshSubscriptions } = useSubscriptions(isPremium);
+  
+  const hasSubscriptions = useMemo(() => subscriptions.length > 0, [subscriptions.length]);
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+  // Recargar suscripciones cuando la pantalla recibe foco
+  const handleAddSubscription = useCallback(() => {
+    router.push('/modal');
+  }, [router]);
+
+  const handleSubscriptionDetail = useCallback((id: number) => {
+    router.push({
+      pathname: '/subscription-detail',
+      params: { id }
+    });
+  }, [router]);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshSubscriptions();
+    }, [refreshSubscriptions])
   );
-}
+
+  if (loading) {
+    return (
+      <ThemedView style={[styles.container, styles.centered]}>
+        <ActivityIndicator size="large" color="#007AFF" />
+      </ThemedView>
+    );
+  }
+
+  return (
+    <ThemedView style={styles.container}>
+      <ThemedView style={styles.header}>
+        <ThemedText type="title">¡Bienvenido!</ThemedText>
+      </ThemedView>
+      
+      {!hasSubscriptions ? (
+        <ThemedView style={styles.emptyState}>
+          <Pressable 
+            style={styles.button}
+            onPress={handleAddSubscription}
+          >
+            <ThemedText style={styles.buttonText}>
+              Agrega tu primera suscripción
+            </ThemedText>
+          </Pressable>
+        </ThemedView>
+      ) : (
+        <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+          <ThemedView style={styles.subscriptionsHeader}>
+            <ThemedText style={styles.subscriptionsTitle}>
+              Tus suscripciones ({subscriptions.length})
+            </ThemedText>
+          </ThemedView>
+
+          <ThemedView style={styles.grid}>
+            {subscriptions.map((sub) => (
+              <SubscriptionCard
+                key={sub.id}
+                id={sub.id}
+                name={sub.name}
+                price={sub.price}
+                billingCycle={sub.billingCycle}
+                onPress={handleSubscriptionDetail}
+              />
+            ))}
+          </ThemedView>
+
+          <Pressable 
+            style={styles.addButton}
+            onPress={handleAddSubscription}
+          >
+            <ThemedText style={styles.addButtonText}>+ Agregar otra</ThemedText>
+          </Pressable>
+        </ScrollView>
+      )}
+    </ThemedView>
+  );
+});
+
+export default HomeScreen;
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
+  container: {
+    flex: 1,
+    padding: 20,
+    marginTop: 60,
+  },
+  header: {
+    paddingTop: 20,
+    paddingBottom: 10,
     alignItems: 'center',
-    gap: 8,
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  emptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  button: {
+    backgroundColor: '#007AFF',
+    paddingHorizontal: 40,
+    paddingVertical: 20,
+    borderRadius: 12,
+    minWidth: 280,
+    alignItems: 'center',
+  },
+  buttonText: {
+    color: '#FFFFFF',
+    fontSize: 18,
+    fontWeight: '600',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  subscriptionsHeader: {
+    marginTop: 20,
+    marginBottom: 16,
+  },
+  subscriptionsTitle: {
+    fontSize: 24,
+    fontWeight: 'bold',
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+  },
+  addButton: {
+    backgroundColor: '#007AFF',
+    paddingVertical: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 24,
+    marginBottom: 20,
+  },
+  addButtonText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  centered: {
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });
